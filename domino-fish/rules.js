@@ -2,9 +2,11 @@
 (function (root) {
   // ---- Things to tune -------------------------------------------------------
   const DEFAULT_RULES = {
-    blanks: 'any',    // 'any' = a blank matches every number and takes that number's slice; two blanks draw to any dot
+    blanks: 'any',    // 'any' = a blank matches every number. An unconnected blank draws to any dot, a connected one to the slice it touches (two blanks: any dot)
                       // 'wild' = blanks match only blanks, drawing to any dot (v1 to v3) | 'none' = the same, but no line | 'removed' = 21 tiles, no blanks
-    lines: 'half',    // 'half' = one line per matching half (max 2) | 'edge' = one line per matching edge
+    fit: 'all',       // 'all' = every number a domino touches must match, so spots can get blocked off | 'one' = one matching half is enough (v1 to v6)
+    reach: 'free',    // 'free' = the line goes to the number on the half left unconnected; if both halves connect, one line each | 'matched' = to the numbers that matched (v1 to v6)
+    lines: 'half',    // 'half' = one line per connected half (max 2) | 'edge' = one line per matching edge
     cut: 'lost',      // 'lost' = a line through a fish ruins it | 'count' = only the fish's centre matters
     reuse: 'yes',     // 'yes' = dots can be revisited | 'no' = each dot once, unless none are left in the slice
     score: 'top',     // which fish score in a region (negative fish always do): 'top' = only the most common type, ties go to the more valuable | 'ties' = every type tied for most common | 'all' = every type (v1, v2)
@@ -18,21 +20,21 @@
   // Of the types with schools, LONERS is the share that swims alone and VISITORS the share that joins another type's school.
   // len and fat are the fish's size on the board (the board is 940 x 1350); a line inside that shape cuts it.
   const FISH = [
-    { name: 'Minnow', value: 1, count: 60, school: 10, len: 36, fat: 6 },
-    { name: 'Perch', value: 2, count: 30, school: 6, len: 46, fat: 9 },
-    { name: 'Trout', value: 3, count: 20, school: 5, len: 56, fat: 11 },
-    { name: 'Koi', value: 4, count: 10, school: 3, len: 68, fat: 14 },
-    { name: 'Puffer', value: -2, count: 20, school: 0, len: 46, fat: 14 }   // costs points when caught
+    { name: 'Minnow', value: 1, count: 40, school: 10, len: 36, fat: 6 },
+    { name: 'Perch', value: 2, count: 20, school: 6, len: 46, fat: 9 },
+    { name: 'Trout', value: 3, count: 13, school: 5, len: 56, fat: 11 },
+    { name: 'Koi', value: 4, count: 7, school: 3, len: 68, fat: 14 },
+    { name: 'Puffer', value: -2, count: 13, school: 0, len: 46, fat: 14 }   // costs points when caught
   ];
   const LONERS = .1, VISITORS = .2;
   // How far fish drift from the middle of their school. Higher is looser, with less empty water between schools.
   const SPREAD = .7;
   // The gap fish in a school like to keep from each other, in board units. 5 is packed, 26 loses the schools.
   const ROOM = 14;
-  // An upright oval with twice the water of the 860 x 610 one in v1 to v3.1, so twice the fish have the same room.
+  // An upright oval with twice the water of the 860 x 610 one in v1 to v3.1, with room for twice the fish.
   const POND = { w: 940, h: 1350, cx: 470, cy: 675, rx: 440, ry: 600 };
-  // Rows of dots in a slice, the same in all six: [distance from centre, dots in the row]. 20 dots per slice, evenly spread.
-  const SLICE_ROWS = [[.92, 6], [.755, 5], [.59, 4], [.425, 3], [.26, 2]];
+  // Rows of dots in a slice, the same in all six: [distance from centre, dots in the row]. 10 dots per slice, evenly spread.
+  const SLICE_ROWS = [[.9, 4], [.65, 3], [.41, 2], [.18, 1]];
   // ---------------------------------------------------------------------------
 
   const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]];
@@ -133,7 +135,8 @@
   const merge = nums => nums.includes(0) ? [0] : [...new Set(nums)].sort();
   // The lines a placement gives: blanks give none under some rules.
   const earned = (p, rules) => p.matches.filter(m => m[0] > 0 || wild(rules));
-  // Every legal way to lay a tile: at least one half must match a number it touches. Mismatched neighbours are fine.
+  // Every legal way to lay a tile: at least one half must touch a number, and every number touched must match (see rules.fit).
+  // anchors holds the halves that connect, and ends the halves whose numbers the lines go to.
   // matches holds one entry per line, each a list of the slices it may go to: [3], [3, 5], or [0] for any dot.
   function placements(tile, table, rules) {
     const cells = cellMap(table), open = new Map(), out = [], seen = new Set();
@@ -149,14 +152,24 @@
       if (seen.has(key)) continue;
       seen.add(key);
       p.matches = []; p.anchors = [];
+      let blocked = false, edges = 0;
       hs.forEach((h, i) => {
         const hits = DIRS.map(([dx, dy]) => cells.get((h.x + dx) + ',' + (h.y + dy))).filter(n => n !== undefined)
-          .map(n => edgeMatch(h.n, n, rules)).filter(n => n !== null);
+          .map(n => edgeMatch(h.n, n, rules)).filter(n => n !== null || (blocked = true, false));
         if (!hits.length) return;
         p.anchors.push(ks[i]);
+        edges += hits.length;
         p.matches.push(...(rules.lines === 'edge' ? hits.map(n => [n]) : [merge(hits)]));
       });
-      if (p.anchors.length) out.push(p);
+      if (!p.anchors.length || (blocked && rules.fit === 'all')) continue;
+      p.ends = p.anchors;
+      // Only one half connects, so the line goes to the number on the other one.
+      if (rules.reach === 'free' && p.anchors.length === 1) {
+        const i = ks[0] === p.anchors[0] ? 1 : 0;
+        p.ends = [ks[i]];
+        p.matches = Array.from({ length: rules.lines === 'edge' ? edges : 1 }, () => [hs[i].n]);
+      }
+      out.push(p);
     }
     return out.sort((p, q) => q.matches.length - p.matches.length);
   }

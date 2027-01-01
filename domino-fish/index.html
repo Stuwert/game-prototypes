@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Domino fishing</title>
-<meta name="claude:search" content="A playable solo domino game with a fishing pond. Match dominoes on a wooden dock, switch to the pond to draw straight fishing lines between dots in a tall six-slice oval, and close loops around schools of fish to score. Another player lays a random domino after each of yours, you draw its lines too, and five groupings end the game. Bright top-down pond with 140 fish: minnows, perch, trout, koi and spiky puffers that cost points. A roll-and-write or print-and-play style prototype.">
+<meta name="claude:search" content="A playable solo domino game with a fishing pond. Match dominoes on a wooden dock, switch to the pond to draw straight fishing lines between dots in a tall six-slice oval, and close loops around schools of fish to score. Another player lays a random domino after each of yours, you draw its lines too, and five groupings end the game. Bright top-down pond with 93 fish: minnows, perch, trout, koi and spiky puffers that cost points. A roll-and-write or print-and-play style prototype.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap">
 <style>
@@ -70,9 +70,9 @@ table{width:100%;border-collapse:collapse;margin:12px 0}td,th{padding:7px 4px;te
 <dialog id="help"><h2 tabindex="-1" autofocus style="outline:none">How to play</h2><ul>
 <li>On a computer or tablet, the dominoes and the pond sit side by side. On a phone, they are two screens. The game moves you to the one you need, and you can switch at the bottom at any time. A domino you have picked stays picked, and the slices it would reach light up on the pond.</li>
 <li>Pick a dot to start your line, in either slice shown on the opening domino.</li>
-<li>Each turn, lay a domino so at least one half touches the same number. Other touching numbers don't have to match.</li>
-<li>Blanks match every number. The line goes to that number's slice, or to any dot if two blanks touch. A blank touching different numbers lets you choose between them.</li>
-<li>Draw a straight line from your bobber to any dot in the matched slice. Match with both halves and you draw two lines, in either order.</li>
+<li>Each turn, lay a domino so it connects to a matching number. Every number it touches has to match, so spaces can get blocked off.</li>
+<li>Blanks match every number. If the unconnected half is blank, draw to any dot. If a connected blank earns a line, it goes to the slice of the number it touches, and you choose if it touches several.</li>
+<li>Draw a straight line from your bobber to any dot in the slice of the unconnected half. Connect a 3-5 by its 3 and you draw to slice 5. If both halves connect, you draw two lines, one for each half, in either order.</li>
 <li>After your lines, another player lays a random domino from the stack, and you must draw the lines it earns too, just as if you had placed it. It shows above the pond while you draw. Theirs are blue, with a gold edge on the newest, and you can build on them.</li>
 <li>A grouping is a closed region with at least one whole fish in it, puffers included. The game ends as soon as 5 stand in the pond, even if you have a line left to draw. A line that splits a grouping can make two. It also ends if the dominoes run out.</li>
 <li>Each grouping then scores the fish wholly inside it. A line through a fish loses it.</li>
@@ -84,7 +84,9 @@ table{width:100%;border-collapse:collapse;margin:12px 0}td,th{padding:7px 4px;te
 <label for="r-blanks">Blanks</label><select id="r-blanks"><option value="any">Match every number</option><option value="wild">Match only blanks, line to any dot</option><option value="none">Match only blanks, no line</option><option value="removed">Take blanks out (21 dominoes)</option></select>
 <label for="r-goal">The game ends</label><select id="r-goal"><option value="5">After 5 groupings</option><option value="8">After 8 groupings</option><option value="0">When the dominoes run out, as in version 4</option></select>
 <label for="r-other">Other player</label><select id="r-other"><option value="yes">Lays a random domino, and you draw its lines</option><option value="quiet">Lays a random domino, no lines, as in version 5</option><option value="no">None, as in version 4</option></select>
-<label for="r-lines">Lines per turn</label><select id="r-lines"><option value="half">One per matching half</option><option value="edge">One per matching edge</option></select>
+<label for="r-reach">Where the line goes</label><select id="r-reach"><option value="free">To the unconnected half's slice</option><option value="matched">To the matching number's slice, as in version 6</option></select>
+<label for="r-fit">Numbers a domino touches</label><select id="r-fit"><option value="all">All have to match</option><option value="one">One match is enough, as in version 6</option></select>
+<label for="r-lines">Lines per turn</label><select id="r-lines"><option value="half">One per connected half</option><option value="edge">One per matching edge</option></select>
 <label for="r-cut">A line through a fish</label><select id="r-cut"><option value="lost">Loses the fish</option><option value="count">Doesn't matter, if its middle is enclosed</option></select>
 <label for="r-score">Which fish score in a region</label><select id="r-score"><option value="top">Most common kind (a tie goes to the more valuable)</option><option value="ties">Most common kind (every tied kind scores)</option><option value="all">Every kind, as in versions 1 and 2</option></select>
 <label for="r-group">Groups of the same fish</label><select id="r-group"><option value="flat">Count × value</option><option value="half">Grow by half with each extra fish</option><option value="square">Count × count × value</option><option value="double">Double with each extra fish, as in version 2</option></select>
@@ -94,7 +96,7 @@ table{width:100%;border-collapse:collapse;margin:12px 0}td,th{padding:7px 4px;te
 <dialog id="end"><h2 id="why"></h2><div class="num" id="final"></div><div id="sum"></div><div class="row"><button class="go" id="e-new">New pond</button><button id="e-same">Replay this pond</button><button data-close>See the pond</button></div></dialog>
 <script src="rules.js"></script>
 <script>{
-const R=Rules,$=id=>document.getElementById(id),{POND:P,DOTS,FISH}=R,KEY='domino-fishing-6';
+const R=Rules,$=id=>document.getElementById(id),{POND:P,DOTS,FISH}=R,KEY='domino-fishing-7';
 let S,fish,past=[],pick=null,spots=[],cell=null,turn=0,aim=null,view='pond',hop=0;
 const WATER=['#c9ecf2','#ffd23f','#ff9a76','#ffffff','#c9a2ff'];
 
@@ -159,7 +161,7 @@ function drawTable(center){
  const cells=[...new Set(spots.flatMap(p=>p.anchors))];
  box.innerHTML=`<svg width="${c*w}" height="${c*h}" viewBox="${x0} ${y0} ${w} ${h}">${S.table.map((t,i)=>domino({...t,last:i===S.other})).join('')}
  ${cells.map(k=>{const[x,y]=k.split(',').map(Number);return `<g class="spot" data-c="${k}" tabindex="0" role="button" aria-label="Spot ${x}, ${y}"><rect x="${x-.44}" y="${y-.44}" width=".88" height=".88" rx=".16" fill="#ffe680" fill-opacity=".35" stroke="#ffe680" stroke-width=".07" stroke-dasharray=".18 .1"/></g>`}).join('')}
- ${g?domino(g,'class="spot" data-g="1"').replace('<rect',`<rect data-g="1" `)+R.halves(g).map(q=>`<rect data-g="1" class="spot" x="${q.x-.47}" y="${q.y-.47}" width=".94" height=".94" rx=".16" fill="${g.anchors.includes(q.x+','+q.y)?'#e23b2e':'#fff'}" fill-opacity="${g.anchors.includes(q.x+','+q.y)?.22:0}"/>`).join(''):''}</svg>`;
+ ${g?domino(g,'class="spot" data-g="1"').replace('<rect',`<rect data-g="1" `)+R.halves(g).map(q=>`<rect data-g="1" class="spot" x="${q.x-.47}" y="${q.y-.47}" width=".94" height=".94" rx=".16" fill="${g.ends.includes(q.x+','+q.y)?'#e23b2e':'#fff'}" fill-opacity="${g.ends.includes(q.x+','+q.y)?.22:0}"/>`).join(''):''}</svg>`;
  if(center){box.scrollLeft=(c*w-box.clientWidth)/2;box.scrollTop=(c*h-box.clientHeight)/2}else[box.scrollLeft,box.scrollTop]=old;
  if(g){const q=R.halves(g)[0],px=(q.x-x0)*c,py=(q.y-y0)*c;if(px<box.scrollLeft+c||px>box.scrollLeft+box.clientWidth-c)box.scrollLeft=px-box.clientWidth/2;if(py<box.scrollTop+c||py>box.scrollTop+box.clientHeight-c)box.scrollTop=py-box.clientHeight/2}
 }
@@ -220,8 +222,8 @@ pond.onpointermove=e=>{if(casting()&&(down||e.pointerType==='mouse'))aimAt(near(
 pond.onpointerup=e=>{if(!down)return;down=false;const i=near(e);if(i===null)aimAt(null);else step(()=>R.tapDot(S,i,fish))};
 pond.onpointercancel=()=>{down=false;aimAt(null)};pond.onpointerleave=()=>{if(!down)aimAt(null)};
 pond.onkeydown=e=>{const d=e.target.closest('[data-d]');if(d&&(e.key==='Enter'||e.key===' ')){e.preventDefault();step(()=>R.tapDot(S,+d.dataset.d,fish))}};
-$('rules').onclick=()=>{for(const k of['blanks','goal','other','lines','cut','score','group','reuse'])$('r-'+k).value=S.rules[k];$('r-seed').value=S.seed;$('help').showModal()};
-$('r-go').onclick=()=>{const o={};for(const k of['blanks','goal','other','lines','cut','score','group','reuse'])o[k]=$('r-'+k).value;const n=parseInt($('r-seed').value,10);$('help').close();begin(n>0?n:fresh(),o)};
+$('rules').onclick=()=>{for(const k of['blanks','goal','other','reach','fit','lines','cut','score','group','reuse'])$('r-'+k).value=S.rules[k];$('r-seed').value=S.seed;$('help').showModal()};
+$('r-go').onclick=()=>{const o={};for(const k of['blanks','goal','other','reach','fit','lines','cut','score','group','reuse'])o[k]=$('r-'+k).value;const n=parseInt($('r-seed').value,10);$('help').close();begin(n>0?n:fresh(),o)};
 let sure=0;$('new').onclick=()=>{if(S.path.length>1&&S.phase!=='over'&&!sure){$('new').textContent='Sure?';sure=setTimeout(()=>{sure=0;$('new').textContent='New'},2500);return}clearTimeout(sure);sure=0;$('new').textContent='New';begin(fresh(),S.rules)};
 $('e-new').onclick=()=>{$('end').close();begin(fresh(),S.rules)};$('e-same').onclick=()=>{$('end').close();begin(S.seed,S.rules)};
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
