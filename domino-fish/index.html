@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Domino fishing</title>
-<meta name="claude:search" content="A playable solo domino game with a fishing pond. Match dominoes on a wooden dock, switch to the pond to draw straight fishing lines between dots in a tall six-slice oval, and close loops around schools of fish to score. Another player lays a random domino after each of yours, you draw its lines too, and five groupings end the game. Bright top-down pond with 93 fish: minnows, perch, trout, koi and spiky puffers that cost points. A roll-and-write or print-and-play style prototype.">
+<meta name="claude:search" content="A playable solo domino game with a fishing pond. Match dominoes on a wooden dock, switch to the pond to draw straight fishing lines between dots in a tall six-slice oval, and close loops around schools of fish. Fill a Yahtzee score sheet by crossing off the fish you enclose. Another player lays a random domino after each of yours, and you draw its lines or remove dots instead. Bright top-down pond with 104 fish: six kinds worth 1 to 6, and spiky puffers that cost points. A roll-and-write or print-and-play style prototype.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap">
 <style>
@@ -13,6 +13,7 @@ html,body{height:100%}
 body{margin:0;background:var(--bank);color:var(--ink);font:600 16px/1.4 Nunito,system-ui,sans-serif;overflow-x:clip}
 h1,h2,.num{font-family:"Lilita One",Nunito,sans-serif;font-weight:400;line-height:1.05;margin:0}
 #app{height:100%;min-height:540px;max-width:1240px;margin:auto;padding:10px 16px 12px;display:grid;gap:8px;grid-template:"top" auto "tally" auto "pond" minmax(0,1fr) "say" auto "tabs" auto/minmax(0,1fr)}
+#app[data-view=sheet]{grid-template:"top" auto "sheet" minmax(0,1fr) "say" auto "tabs" auto/minmax(0,1fr)}
 #app[data-view=table]{grid-template:"top" auto "table" minmax(0,1fr) "say" auto "hand" auto "tabs" auto/minmax(0,1fr)}
 #top{grid-area:top;display:flex;align-items:center;gap:8px}
 h1{font-size:24px;flex:1}
@@ -21,10 +22,17 @@ button.go{background:var(--red);color:#fff}
 button:disabled{opacity:.45;cursor:default}
 :focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 #tally{grid-area:tally;display:flex;align-items:center;gap:4px 14px;flex-wrap:wrap}
-#score{font:400 30px/1 "Lilita One",sans-serif}
 .k{display:flex;align-items:center;gap:5px;font-size:15px}.k svg{width:34px;height:20px}
 #table{grid-area:table;overflow:auto;border-radius:16px;display:flex;background:repeating-linear-gradient(0deg,var(--wood) 0 34px,var(--wood2) 34px 36px)}
 #table svg{margin:auto;flex:none;display:block}
+#sheet{grid-area:sheet;overflow:auto;border-radius:16px;background:var(--tile);color:var(--pip);padding:8px;display:grid;grid-template-columns:1fr 1fr;gap:0 12px;align-content:start}
+#sheet h2{font-size:17px;padding:4px 6px}
+#sheet .b{display:flex;align-items:center;gap:6px;width:100%;min-height:44px;padding:2px 6px;border-radius:0;background:none;color:inherit;border-bottom:1.5px solid #d9ccab;text-align:left;font-size:15px;line-height:1.1;opacity:1}
+#sheet .b>span{flex:1}#sheet .b small{display:block;font-weight:600;font-size:12px;color:#5d6a70}
+#sheet .b b{font:400 21px/1 "Lilita One",sans-serif;white-space:nowrap}
+#sheet button.b{border-radius:8px;background:#ffe9a8;margin:1px 0;border-bottom-color:#e2bd4e}#sheet button.b b{color:#8a5a00}
+#sheet button.b[aria-pressed=true]{background:var(--red);color:#fff}#sheet button.b[aria-pressed=true] :is(b,small){color:#fff}
+#sheet .t{border-bottom:0}#sheet :focus-visible{outline-color:#22313a}
 #pond{grid-area:pond;display:flex}
 #pond svg{width:100%;height:100%;display:block}
 #say{grid-area:say;min-height:48px;display:flex;align-items:center;gap:8px;justify-content:center}
@@ -35,14 +43,15 @@ button:disabled{opacity:.45;cursor:default}
 #hand button[aria-pressed=true]{background:var(--red)}
 #hand .no svg{opacity:.45}
 #left{font-size:14px;width:74px;text-align:center;line-height:1.2}#left b{display:block;font:400 26px/1 "Lilita One",sans-serif}
-#tabs{grid-area:tabs;display:grid;grid-template-columns:1fr 1fr;gap:8px}
-#tabs button{min-height:52px;padding:0 8px;display:flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
-#t-table[aria-pressed=true]{background:#8a4224;color:#fff}#t-pond[aria-pressed=true]{background:#0c5a70;color:#fff}
-#tabs svg{height:26px;width:13px;margin-right:2px;vertical-align:middle;overflow:visible}
+#tabs{grid-area:tabs;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#tabs button{min-height:52px;padding:0 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;white-space:nowrap;font-size:15px;line-height:1.15}
+#tabs button>span{font-size:13px}#mini{display:flex;height:20px}#act{display:flex;gap:4px;flex:none}#say button{white-space:nowrap;flex:none}#act button{padding:0 12px}#act button[aria-pressed=true]{background:#0c5a70;color:#fff}
+#t-table[aria-pressed=true]{background:#8a4224;color:#fff}#t-pond[aria-pressed=true]{background:#0c5a70;color:#fff}#t-sheet[aria-pressed=true]{background:var(--tile);color:var(--pip);box-shadow:inset 0 0 0 3px #22313a}
+#tabs svg{height:20px;width:10px;margin-right:2px;vertical-align:middle;overflow:visible}
 /* One screen at a time. The side-by-side layout below undoes this. */
-[data-view=table] #tally,[data-view=table] #pond,[data-view=pond] #table,[data-view=pond] #hand,[data-view=pond] #turn,#tally>span:first-child{display:none}#tally{justify-content:space-between}
+[data-view=table] :is(#tally,#pond,#sheet),[data-view=pond] :is(#table,#hand,#turn,#sheet),[data-view=sheet] :is(#tally,#pond,#table,#hand,#turn){display:none}#tally{justify-content:space-between}
 .dot{cursor:pointer;outline:none}.dot:focus-visible circle{stroke:#fff;stroke-width:6}
-.spot{cursor:pointer}
+.spot,.fish{cursor:pointer}.fish{outline:none}.fish:focus-visible .ring{stroke:#ffd23f;stroke-width:8}
 .live circle.halo{animation:p 1.4s ease-in-out infinite;transform-box:fill-box;transform-origin:center}@keyframes p{50%{transform:scale(1.25)}}
 dialog{border:0;border-radius:20px;background:var(--soft);color:var(--ink);width:min(560px,calc(100vw - 24px));max-height:calc(100% - 24px);padding:22px;overflow:auto}
 dialog button:not(.go){background:var(--bank)}dialog::backdrop{background:#06242ccc}
@@ -52,10 +61,12 @@ select,input{font:600 16px Nunito,sans-serif;width:100%;min-height:44px;border-r
 .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
 table{width:100%;border-collapse:collapse;margin:12px 0}td,th{padding:7px 4px;text-align:right;border-bottom:2px solid var(--bank);font-size:15px}td:first-child,th:first-child{text-align:left}td:first-child svg{width:36px;height:20px;vertical-align:middle;margin-right:6px}
 #final{font-size:64px;color:light-dark(#c42a1e,#ff8a7d)}
-@media(max-width:420px){#hand{gap:8px}h1{font-size:20px}#top button{padding:0 10px}h1{white-space:nowrap;font-size:19px}#tally{justify-content:space-between;gap:4px}.k{gap:3px;font-size:14px;white-space:nowrap}.k svg{width:22px;height:14px}#tally>span:first-child{font-size:0;white-space:nowrap}#score{font-size:26px}}
-/* Side by side: any window with a mouse unless it is phone-narrow, and touch screens of tablet size. Keep in step with `wide` in the script. */
-@media (min-width:520px) and (pointer:fine),(min-width:700px) and (min-height:500px){#app,#app[data-view=table]{min-height:480px;grid-template:"top top" auto "tally tally" auto "pond table" minmax(0,1fr) "say say" auto "hand hand" auto/minmax(0,1fr) minmax(0,1fr);gap:8px 14px}#app #table,#app #pond,#app #hand,#app #tally{display:flex}#app #turn:not([hidden]),#app #tally>span:first-child{display:block}#app #tally{justify-content:flex-start}#tabs{display:none}}
-@media(min-width:900px) and (pointer:fine),(min-width:900px) and (min-height:500px){#app,#app[data-view=table]{min-height:520px;grid-template:"pond top" auto "pond tally" auto "pond table" minmax(0,1fr) "pond say" auto "pond hand" auto/minmax(0,1fr) minmax(0,1fr);gap:12px 20px}h1{font-size:34px}#hand button{height:116px}#hand svg{height:108px;width:56px}}
+@media(max-width:420px){#hand{gap:8px}h1{white-space:nowrap;font-size:19px}#top button{padding:0 10px}#tally{gap:4px}.k{gap:3px;font-size:14px;white-space:nowrap}.k svg{width:24px;height:15px}#sheet{gap:0 8px;padding:6px}#sheet .b{padding:2px 4px;font-size:14px}#sheet .b small{font-size:11px}#say{gap:6px}#say button{padding:0 10px}}
+/* Side by side: any window with a mouse unless it is phone-narrow, and touch screens of tablet size. Keep in step with `wide` in the script.
+   data-panel says whether the dominoes or the score sheet is beside the pond. From 1200 pixels, all three show. */
+@media (min-width:520px) and (pointer:fine),(min-width:700px) and (min-height:500px){#app,#app[data-view]{min-height:480px;grid-template:"top top" auto "tally tally" auto "pond table" minmax(0,1fr) "say say" auto "hand tabs" auto/minmax(0,1fr) minmax(0,1fr);gap:8px 14px}#app :is(#table,#pond,#hand,#tally){display:flex}#app #sheet{display:grid;grid-area:table}#app #turn:not([hidden]){display:block}#app #tally{justify-content:flex-start}#app #t-pond,#app[data-panel=sheet] #table,#app[data-panel=table] #sheet{display:none}#tabs{grid-template-columns:1fr 1fr;align-content:center}#mini{display:none}}
+@media(min-width:900px) and (pointer:fine),(min-width:900px) and (min-height:500px){#app,#app[data-view]{min-height:560px;grid-template:"pond top" auto "pond tally" auto "pond tabs" auto "pond table" minmax(0,1fr) "pond say" auto "pond hand" auto/minmax(0,1fr) minmax(0,1fr);gap:10px 20px}#app[data-panel=sheet] #hand{display:none}#tabs button{min-height:44px;flex-direction:row;gap:8px}h1{font-size:34px}#hand button{height:116px}#hand svg{height:108px;width:56px}}
+@media(min-width:1200px) and (min-height:500px){#app,#app[data-view]{max-width:1560px;grid-template:"pond top sheet" auto "pond tally sheet" auto "pond table sheet" minmax(0,1fr) "pond say sheet" auto "pond hand sheet" auto/minmax(0,1fr) minmax(0,1fr) 300px}#app[data-panel] #sheet{display:block;grid-area:sheet}#app[data-panel] :is(#table,#hand){display:flex}#tabs{display:none}#sheet .b{min-height:38px}}
 @media(prefers-reduced-motion:reduce){.live circle.halo{animation:none}}
 </style></head><body>
 <div id="app" data-view="pond">
@@ -63,47 +74,47 @@ table{width:100%;border-collapse:collapse;margin:12px 0}td,th{padding:7px 4px;te
   <div id="tally"></div>
   <div id="table" role="group" aria-label="Domino table"></div>
   <div id="pond"></div>
-  <div id="say"><p id="msg" aria-live="polite"></p><button id="turn">Rotate</button><button id="go" class="go"></button></div>
+  <section id="sheet" aria-label="Score sheet"></section>
+  <div id="say"><p id="msg" aria-live="polite"></p><div id="act" role="group" aria-label="What to do with this line"><button id="a-draw">Draw line</button><button id="a-gone">Remove dot</button></div><button id="turn">Rotate</button><button id="go" class="go"></button></div>
   <div id="hand" role="group" aria-label="Your hand"></div>
-  <nav id="tabs" aria-label="Screens"><button id="t-table">Dominoes <span id="mini" aria-hidden="true"></span></button><button id="t-pond">Pond <span id="pts"></span></button></nav>
+  <nav id="tabs" aria-label="Screens"><button id="t-table">Dominoes <span id="mini" aria-hidden="true"></span></button><button id="t-pond">Pond</button><button id="t-sheet">Score sheet <span id="pts"></span></button></nav>
 </div>
 <dialog id="help"><h2 tabindex="-1" autofocus style="outline:none">How to play</h2><ul>
-<li>On a computer or tablet, the dominoes and the pond sit side by side. On a phone, they are two screens. The game moves you to the one you need, and you can switch at the bottom at any time. A domino you have picked stays picked, and the slices it would reach light up on the pond.</li>
+<li>On a computer or tablet, the pond sits beside the dominoes and the score sheet. On a phone, they are three screens. The game moves you to the one you need, and you can switch at any time. A domino you have picked stays picked, and the slices it would reach light up on the pond.</li>
 <li>Pick a dot to start your line, in either slice shown on the opening domino.</li>
 <li>Each turn, lay a domino so it connects to a matching number. Every number it touches has to match, so spaces can get blocked off.</li>
 <li>Blanks match every number. If the unconnected half is blank, draw to any dot. If a connected blank earns a line, it goes to the slice of the number it touches, and you choose if it touches several.</li>
 <li>Draw a straight line from your bobber to any dot in the slice of the unconnected half. Connect a 3-5 by its 3 and you draw to slice 5. If both halves connect, you draw two lines, one for each half, in either order.</li>
-<li>After your lines, another player lays a random domino from the stack, and you must draw the lines it earns too, just as if you had placed it. It shows above the pond while you draw. Theirs are blue, with a gold edge on the newest, and you can build on them.</li>
-<li>A grouping is a closed region with at least one whole fish in it, puffers included. The game ends as soon as 5 stand in the pond, even if you have a line left to draw. A line that splits a grouping can make two. It also ends if the dominoes run out.</li>
-<li>Each grouping then scores the fish wholly inside it. A line through a fish loses it.</li>
-<li>Each school has one main kind with a few others mixed in, and puffers hide among them.</li>
-<li>In each region only the most common kind of fish scores: how many there are × their value. With 3 minnows and 2 trout, only the minnows score, for 3 points. If kinds tie, the more valuable one scores.</li>
-<li>Puffers always count against you: −2 each, however many there are. Leave them outside your loops, or run a line through them.</li>
-<li>On the pond, scoring fish have a pale ring, and enclosed fish that don't score are faded.</li></ul>
+<li>After your lines, another player lays a random domino from the stack. For each line it earns, choose: draw the line, or remove a dot from that slice. A removed dot can't be drawn to again, but lines already there stay. Their dominoes are blue, with a gold edge on the newest, and you can build on them.</li>
+<li>A section is an area closed in by your lines. Once a turn, after the other player, you must fill one box on the score sheet if any whole fish in your sections fit one.</li>
+<li>To fill a box, cross off up to 5 fish, like five dice, from any of your sections. Each fish counts as its value: minnow 1, perch 2, trout 3, koi 4, pike 5, salmon 6. Pick a box and the game suggests the best fish for it. Tap fish on the pond to change them.</li>
+<li>Crossed-off fish are used up. The rest stay in the pond for later boxes.</li>
+<li>Puffers cost 2 each. Crossing off fish from a section also takes every puffer in that section. Leave them outside your loops, or run a line through them.</li>
+<li>A line through a fish loses it.</li>
+<li>The boxes score as in Yahtzee. Ones to Sixes, 3 of a kind, 4 of a kind and Chance add up the fish you cross off. Full house is 25, small straight 30, large straight 40 and Yahtzee 50. Ones to Sixes reaching 63 together earn 35 more. Once the Yahtzee box is filled, any other box filled with five of a kind earns 100 more.</li>
+<li>The game ends when the score sheet is full or the dominoes run out. Empty boxes score 0.</li></ul>
 <h2>House rules</h2><p style="margin:0">These apply when you start a new pond.</p>
 <label for="r-blanks">Blanks</label><select id="r-blanks"><option value="any">Match every number</option><option value="wild">Match only blanks, line to any dot</option><option value="none">Match only blanks, no line</option><option value="removed">Take blanks out (21 dominoes)</option></select>
-<label for="r-goal">The game ends</label><select id="r-goal"><option value="5">After 5 groupings</option><option value="8">After 8 groupings</option><option value="0">When the dominoes run out, as in version 4</option></select>
-<label for="r-other">Other player</label><select id="r-other"><option value="yes">Lays a random domino, and you draw its lines</option><option value="quiet">Lays a random domino, no lines, as in version 5</option><option value="no">None, as in version 4</option></select>
+<label for="r-other">Other player</label><select id="r-other"><option value="choice">Lays a random domino: draw its lines or remove dots</option><option value="yes">Lays a random domino, and you draw its lines, as in version 7</option><option value="quiet">Lays a random domino, no lines, as in version 5</option><option value="no">None, as in version 4</option></select>
 <label for="r-reach">Where the line goes</label><select id="r-reach"><option value="free">To the unconnected half's slice</option><option value="matched">To the matching number's slice, as in version 6</option></select>
 <label for="r-fit">Numbers a domino touches</label><select id="r-fit"><option value="all">All have to match</option><option value="one">One match is enough, as in version 6</option></select>
 <label for="r-lines">Lines per turn</label><select id="r-lines"><option value="half">One per connected half</option><option value="edge">One per matching edge</option></select>
 <label for="r-cut">A line through a fish</label><select id="r-cut"><option value="lost">Loses the fish</option><option value="count">Doesn't matter, if its middle is enclosed</option></select>
-<label for="r-score">Which fish score in a region</label><select id="r-score"><option value="top">Most common kind (a tie goes to the more valuable)</option><option value="ties">Most common kind (every tied kind scores)</option><option value="all">Every kind, as in versions 1 and 2</option></select>
-<label for="r-group">Groups of the same fish</label><select id="r-group"><option value="flat">Count × value</option><option value="half">Grow by half with each extra fish</option><option value="square">Count × count × value</option><option value="double">Double with each extra fish, as in version 2</option></select>
+<label for="r-extra">Five of a kind after the Yahtzee box is filled</label><select id="r-extra"><option value="yes">100 extra points each time</option><option value="no">Nothing extra</option></select>
 <label for="r-reuse">Visiting a dot twice</label><select id="r-reuse"><option value="yes">Allowed</option><option value="no">Only when its slice is used up</option></select>
 <label for="r-seed">Pond number (same number, same deal and fish)</label><input id="r-seed" inputmode="numeric" maxlength="6">
 <div class="row"><button class="go" id="r-go">Start this pond</button><button data-close>Back to game</button></div></dialog>
-<dialog id="end"><h2 id="why"></h2><div class="num" id="final"></div><div id="sum"></div><div class="row"><button class="go" id="e-new">New pond</button><button id="e-same">Replay this pond</button><button data-close>See the pond</button></div></dialog>
+<dialog id="end"><h2 id="why"></h2><div class="num" id="final"></div><div id="sum"></div><div class="row"><button class="go" id="e-new">New pond</button><button id="e-same">Replay this pond</button><button data-close>See the game</button></div></dialog>
 <script src="rules.js"></script>
 <script>{
-const R=Rules,$=id=>document.getElementById(id),{POND:P,DOTS,FISH}=R,KEY='domino-fishing-7';
-let S,fish,past=[],pick=null,spots=[],cell=null,turn=0,aim=null,view='pond',hop=0;
-const WATER=['#c9ecf2','#ffd23f','#ff9a76','#ffffff','#c9a2ff'];
+const R=Rules,$=id=>document.getElementById(id),{POND:P,DOTS,FISH}=R,KEY='domino-fishing-8',KEYS=['blanks','other','reach','fit','lines','cut','extra','reuse'];
+let S,fish,past=[],pick=null,spots=[],cell=null,turn=0,aim=null,view='pond',panel='table',hop=0,removing=false,box=null,sel=[],opts=new Map();
+const WATER=['#c9ecf2','#ffd23f','#ff9a76','#ffffff','#9be15d','#ff8fc0','#c9a2ff'];
 
 // ---- drawing pieces
 const fishArt=t=>{const h=FISH[t].fat/FISH[t].len*100,c=WATER[t];
- const marks=['',`<path d="M-8 ${-h*.9}V${h*.9}M6 ${-h*.95}V${h*.95}M20 ${-h*.85}V${h*.85}" stroke="#b36b00" stroke-width="5"/>`,`<g fill="#b8341f"><circle cx="-10" cy="-4" r="4"/><circle cx="4" cy="6" r="4"/><circle cx="12" cy="-8" r="4"/><circle cx="-20" cy="5" r="3"/></g>`,`<path d="M-14 ${-h*.8}Q4 ${-h*1.05} 12 ${-h*.85}Q10 4-4 3T-14 ${-h*.8}M22 ${-h*.75}Q36-10 34 2T20 6Z" fill="#e23b2e"/>`][t];
- if(t===4)return `<path d="M-26 0L-50-20Q-42 0-50 20Z" fill="${c}"/><path d="${[...Array(12)].map((_,i)=>{const a=i*30*Math.PI/180,p=(r,o)=>(6+r*1.15*Math.cos(a+o)).toFixed(1)+' '+(r*.92*Math.sin(a+o)).toFixed(1);return `M${p(26,-.16)}L${p(38,0)}L${p(26,.16)}Z`}).join('')}" fill="#4b1f7a"/><ellipse cx="6" cy="0" rx="32" ry="26" fill="${c}" stroke="#4b1f7a" stroke-width="4"/><path d="M-22 12Q6 34 34 12Q6 20-22 12Z" fill="#fff" opacity=".6"/><path d="M14-13L28-7" stroke="#4b1f7a" stroke-width="4"/><circle cx="22" cy="-2" r="4.5" fill="#12262e"/>`;
+ const marks=['',`<path d="M-8 ${-h*.9}V${h*.9}M6 ${-h*.95}V${h*.95}M20 ${-h*.85}V${h*.85}" stroke="#b36b00" stroke-width="5"/>`,`<g fill="#b8341f"><circle cx="-10" cy="-4" r="4"/><circle cx="4" cy="6" r="4"/><circle cx="12" cy="-8" r="4"/><circle cx="-20" cy="5" r="3"/></g>`,`<path d="M-14 ${-h*.8}Q4 ${-h*1.05} 12 ${-h*.85}Q10 4-4 3T-14 ${-h*.8}M22 ${-h*.75}Q36-10 34 2T20 6Z" fill="#e23b2e"/>`,`<path d="M-16 ${-h*.7}L-8 ${h*.2}M-2 ${-h*.9}L6 ${h*.2}M12 ${-h*.9}L20 ${h*.2}" stroke="#2f6b1c" stroke-width="5"/>`,`<path d="M-24 ${-h*.5}Q4 ${-h*1.5} 40 ${-h*.5}Q8 ${-h*.6}-24 ${-h*.5}Z" fill="#a8316b"/><path d="M-20 2H24" stroke="#fff" stroke-width="4" opacity=".7"/>`][t];
+ if(FISH[t].value<0)return `<path d="M-26 0L-50-20Q-42 0-50 20Z" fill="${c}"/><path d="${[...Array(12)].map((_,i)=>{const a=i*30*Math.PI/180,p=(r,o)=>(6+r*1.15*Math.cos(a+o)).toFixed(1)+' '+(r*.92*Math.sin(a+o)).toFixed(1);return `M${p(26,-.16)}L${p(38,0)}L${p(26,.16)}Z`}).join('')}" fill="#4b1f7a"/><ellipse cx="6" cy="0" rx="32" ry="26" fill="${c}" stroke="#4b1f7a" stroke-width="4"/><path d="M-22 12Q6 34 34 12Q6 20-22 12Z" fill="#fff" opacity=".6"/><path d="M14-13L28-7" stroke="#4b1f7a" stroke-width="4"/><circle cx="22" cy="-2" r="4.5" fill="#12262e"/>`;
  return `<path d="M-22 0L-50 ${-h*.85}Q-42 0-50 ${h*.85}Z" fill="${c}"/><path d="M-30 0Q-6 ${-h*1.45} 26 ${-h*.85}Q46 ${-h*.4} 50 0Q46 ${h*.4} 26 ${h*.85}Q-6 ${h*1.45}-30 0Z" fill="${c}"/><path d="M-30 0Q-6 ${h*1.45} 26 ${h*.85}Q46 ${h*.4} 50 0Q10 ${h*.7}-30 0Z" fill="#0b3b48" opacity=".16"/>${marks}<circle cx="37" cy="-3" r="3.6" fill="#12262e"/>`};
 const icon=t=>`<svg viewBox="-54 -30 108 60" aria-hidden="true">${fishArt(t)}</svg>`;
 const PIPS=[[],[4],[0,8],[0,4,8],[0,2,6,8],[0,2,4,6,8],[0,2,3,5,6,8]];
@@ -115,41 +126,54 @@ const pad=(deg,r,s,rot)=>{const p=R.polar(r,deg);return `<g transform="translate
 
 // ---- the two screens (only on phones: see the side-by-side rule in the styles)
 const wide=matchMedia('(min-width:520px) and (pointer:fine),(min-width:700px) and (min-height:500px)'),BACK=1100; // BACK: how long the pond stays up after your last line, in ms
-const need=()=>S.phase==='place'||S.phase==='stuck'?'table':'pond';
-function show(v){clearTimeout(hop);view=$('app').dataset.view=v;for(const k of['table','pond'])$('t-'+k).setAttribute('aria-pressed',k===v);say()}
+const need=()=>S.phase==='place'||S.phase==='stuck'?'table':S.phase==='score'||S.phase==='over'?'sheet':'pond';
+// What is on screen now: one view on phones, the pond and a panel when side by side, everything on large windows.
+const all3=matchMedia('(min-width:1200px) and (min-height:500px)'),seen=v=>all3.matches||(wide.matches?v==='pond'||v===panel:v===view);
+function show(v){clearTimeout(hop);view=v;if(v!=='pond')panel=v;Object.assign($('app').dataset,{view,panel});for(const k of['table','pond','sheet'])$('t-'+k).setAttribute('aria-pressed',wide.matches?k===panel:k===v);say();if(v==='table')drawTable(true)}
 
 // ---- pond
 // The other player's domino, in the corner above the pond while you draw its lines.
 const otherArt=()=>{const t=S.table[S.other];return `<g id="theirs" role="img" aria-label="The other player's domino, ${laid()}"><text x="${P.w-10}" y="44" text-anchor="end" font-family="Lilita One,sans-serif" font-size="34" fill="var(--ink)">Other player</text><g transform="translate(${P.w-112} 96) scale(72)">${domino({a:t.a,b:t.b,x:0,y:0,dir:0,other:true})}</g></g>`};
-// Floats in the corner above the pond, one filled for each grouping. While you aim, they show the line you are aiming.
-const goalArt=n=>{const g=+S.rules.goal;if(!g)return '';const end=n>=g;
- return `<g id="goal" role="img" aria-label="${n} of ${g} groupings${end?', which ends the game':''}">${[...Array(g)].map((_,i)=>{const x=26+i%5*38,y=78+(i/5|0)*38;return `<circle cx="${x}" cy="${y}" r="14" fill="${i<n?'#e23b2e':'none'}" stroke="var(--ink)" stroke-width="4"/>`}).join('')}<text x="10" y="44" font-family="Lilita One,sans-serif" font-size="34" fill="var(--ink)">${end?(S.phase==='over'?'Game over':'Ends the game'):`${n} of ${g} groupings`}</text></g>`};
 const casting=()=>S.phase==='start'||S.phase==='cast';
 function drawPond(){
  const path=S.path.map(i=>DOTS[i]),cur=path[path.length-1],legal=R.legalDots(S),ghost=aim!==null&&cur;
- const now=R.score(S.path,fish,S.rules),v=ghost?R.score([...S.path,aim],fish,S.rules):now;
- const g=choice(),plan=g?earned(g).flat():[];
+ const v=R.enclosed(ghost&&!removing?[...S.path,aim]:S.path,fish,S.rules,S.used),scoring=S.phase==='score'&&box;
+ const dues=scoring?(verdict()||{puffers:[]}).puffers:[],g=choice(),plan=g?earned(g).flat():[];
  const hot=plan.includes(0)?[1,2,3,4,5,6]:[...new Set(plan.concat(legal.map(i=>DOTS[i].n)))];
  $('pond').innerHTML=`<svg viewBox="0 0 ${P.w} ${P.h}" role="group" aria-label="Fishing pond" style="touch-action:${casting()?'none':'auto'}">
  <defs><radialGradient id="w"><stop offset="0" stop-color="#0c5a70"/><stop offset="1" stop-color="#1b90a0"/></radialGradient></defs>
  <ellipse cx="${P.cx}" cy="${P.cy+8}" rx="${P.rx+22}" ry="${P.ry+22}" fill="#7a4a1c" opacity=".35"/><ellipse cx="${P.cx}" cy="${P.cy}" rx="${P.rx+16}" ry="${P.ry+16}" fill="#eaf7ee" opacity=".75"/><ellipse cx="${P.cx}" cy="${P.cy}" rx="${P.rx}" ry="${P.ry}" fill="url(#w)"/>
- ${hot.map(n=>`<path d="${sector(n)}" fill="#6fe0dc" opacity=".3"/>`).join('')}
+ ${hot.map(n=>`<path d="${sector(n)}" fill="${removing?'#ff9a76':'#6fe0dc'}" opacity=".3"/>`).join('')}
  ${[0,1,2].map(i=>{const a=R.polar(1,i*60),b=R.polar(1,i*60+180);return `<path d="M${a.x} ${a.y}L${b.x} ${b.y}" stroke="#bfeef0" stroke-width="2.5" opacity=".45"/>`}).join('')}
- ${v.faces.filter(full).map(f=>`<path d="M${f.pts.map(p=>p.map(n=>n.toFixed(1)).join(' ')).join('L')}Z" fill="${f.score<0?'#ff4d6d':f.score?'#ffe680':'#d5dde0'}" opacity=".42"/>`).join('')}
+ ${v.faces.filter(full).map(f=>`<path d="M${f.pts.map(p=>p.map(n=>n.toFixed(1)).join(' ')).join('L')}Z" fill="${f.fish.length?f.fish.every(R.isPuffer)?'#ff4d6d':'#ffe680':'#d5dde0'}" opacity=".42"/>`).join('')}
  ${pad(-4,1.01,1,20)}${pad(6,.99,.6,200)}${pad(121,1,.8,-60)}${pad(182,1.01,.9,150)}
- ${fish.map(f=>{const s=FISH[f.type].len/100,k=v.status[f.id];return `<g data-s="${k}" transform="translate(${f.x.toFixed(1)} ${f.y.toFixed(1)}) rotate(${f.angle}) scale(${s*f.flip} ${s})" opacity="${k==='cut'?.22:k==='outnumbered'?.55:1}">${k==='scores'?`<ellipse rx="${50+7/s}" ry="${(FISH[f.type].fat+6)/s}" fill="#fff" opacity=".45"/>`:''}${fishArt(f.type)}</g>`}).join('')}
+ ${fish.map(f=>{const s=FISH[f.type].len/100,k=v.status[f.id],on=sel.includes(f.id),due=dues.includes(f.id),can=scoring&&k==='caught'&&!R.isPuffer(f),ring=k==='caught'&&!R.isPuffer(f)||due;
+  return `<g data-s="${k}" ${can?`class="fish" data-f="${f.id}" tabindex="0" role="button" aria-pressed="${on}" aria-label="${FISH[f.type].name}, worth ${FISH[f.type].value}"`:''} transform="translate(${f.x.toFixed(1)} ${f.y.toFixed(1)}) rotate(${f.angle}) scale(${s*f.flip} ${s})" opacity="${k==='cut'?.22:k==='used'?.5:1}">${ring?`<ellipse class="ring" rx="${50+9/s}" ry="${(FISH[f.type].fat+8)/s}" fill="${on||due?'#e23b2e':'#fff'}" fill-opacity="${on||due?.9:.45}" ${on||due?`stroke="#fff" stroke-width="${4/s}"`:''}/>`:''}${fishArt(f.type)}${k==='used'?'<path d="M-44-24L44 24M-44 24L44-24" stroke="#e23b2e" stroke-width="9" stroke-linecap="round"/>':''}</g>`}).join('')}
  ${path.length>1?`<polyline points="${path.map(d=>d.x+','+d.y).join(' ')}" fill="none" stroke="#06303c" stroke-width="7" opacity=".55" stroke-linejoin="round"/><polyline points="${path.map(d=>d.x+','+d.y).join(' ')}" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>`:''}
- ${ghost?`<path d="M${cur.x} ${cur.y}L${DOTS[aim].x} ${DOTS[aim].y}" stroke="#ff6a5c" stroke-width="5" stroke-dasharray="14 9"/>`:''}
- ${DOTS.map(d=>{const ok=legal.includes(d.id);return `<g class="${ok?'dot live':''}" ${ok?`data-d="${d.id}" tabindex="0" role="button" aria-label="Dot ${d.id%(DOTS.length/6)+1} in slice ${d.n}"`:''}>${ok?`<circle class="halo" cx="${d.x}" cy="${d.y}" r="${aim===d.id?17:12}" fill="#ff6a5c"/>`:''}<circle cx="${d.x}" cy="${d.y}" r="6.5" fill="#fff" stroke="#06303c" stroke-width="2.5"/></g>`}).join('')}
+ ${ghost&&!removing?`<path d="M${cur.x} ${cur.y}L${DOTS[aim].x} ${DOTS[aim].y}" stroke="#ff6a5c" stroke-width="5" stroke-dasharray="14 9"/>`:''}
+ ${DOTS.map(d=>{const ok=legal.includes(d.id),x=`M${d.x-9} ${d.y-9}l18 18m0-18l-18 18`;if(S.gone.includes(d.id))return `<path data-gone="${d.id}" d="${x}" stroke="#06303c" stroke-width="5" opacity=".55"/>`;
+  return `<g class="${ok?'dot live':''}" ${ok?`data-d="${d.id}" tabindex="0" role="button" aria-label="${removing?'Remove dot':'Dot'} ${d.id%(DOTS.length/6)+1} in slice ${d.n}"`:''}>${ok?`<circle class="halo" cx="${d.x}" cy="${d.y}" r="${aim===d.id?17:12}" fill="#ff6a5c"/>`:''}<circle cx="${d.x}" cy="${d.y}" r="6.5" fill="#fff" stroke="#06303c" stroke-width="2.5"/>${ok&&removing?`<path d="${x}" stroke="${aim===d.id?'#fff':'#06303c'}" stroke-width="5"/>`:''}</g>`}).join('')}
  ${cur?`<g transform="translate(${cur.x} ${cur.y})" pointer-events="none"><circle cx="3" cy="4" r="14" fill="#06303c" opacity=".5"/><circle r="14" fill="#fff"/><path d="M-14 0A14 14 0 0 1 14 0Z" fill="#e23b2e"/><circle r="4" fill="#12262e"/></g>`:''}
  ${[1,2,3,4,5,6].map(n=>{const p=R.polar(1,R.sliceAngle(n)),dx=[0,46,46,0,-46,-46][n-1],dy=[-38,-20,24,40,24,-20][n-1],on=hot.includes(n);return `<circle cx="${p.x+dx}" cy="${p.y+dy}" r="31" fill="${on?'#e23b2e':'#fffaf0'}"/><text x="${p.x+dx}" y="${p.y+dy+14}" text-anchor="middle" font-family="Lilita One,sans-serif" font-size="40" fill="${on?'#fff':'#22313a'}">${n}</text>`}).join('')}
- ${goalArt(v.groupings)}${theirs()?otherArt():''}
- ${v.faces.filter(full).map(f=>{const g=f.fish.filter(q=>v.status[q.id]==='scores').sort((a,b)=>Math.abs(FISH[b.type].value)-Math.abs(FISH[a.type].value))[0];return g?`<text pointer-events="none" x="${g.x}" y="${g.y-14}" text-anchor="middle" font-family="Lilita One,sans-serif" font-size="30" fill="${f.score<0?'#ffb3c0':'#fff'}" stroke="#06303c" stroke-width="7" paint-order="stroke">${num(f.score)}</text>`:''}).join('')}
+ ${theirs()?otherArt():''}
  </svg>`;
- $('tally').innerHTML=`<span><b id="score">${num(v.total)}</b> points</span>`+FISH.map((f,t)=>`<span class="k" title="${f.name}, worth ${num(f.value)} each">${icon(t)}<span aria-label="${f.name}: ${v.scored[t]} scoring of ${v.counts[t]} caught, ${num(v.points[t])} points"><b>${num(v.points[t])}</b> (${v.scored[t]})</span></span>`).join('');
- $('pts').textContent=num(v.total)+(Math.abs(v.total)===1?' point':' points');
 }
-const full=f=>f.counts.some(c=>c),num=n=>n.toLocaleString('en-US').replace('-','−');
+const drawTally=()=>{$('tally').innerHTML=FISH.map((f,t)=>`<span class="k" title="${f.name}">${icon(t)}<b aria-label="${f.name}, worth ${num(f.value)}">${num(f.value)}</b></span>`).join('')};
+const full=f=>f.fish.length||f.spent,num=n=>n.toLocaleString('en-US').replace('-','−');
+
+// ---- score sheet
+const verdict=()=>R.judge(S,fish,R.BOXES.find(b=>b.id===box),sel); // what the picked fish score in the picked box, or null
+const row=(name,small,val,cls='')=>`<div class="b ${cls}"><span>${name}${small?`<small>${small}</small>`:''}</span><b>${val}</b></div>`;
+function drawSheet(){
+ const t=R.totals(S,fish),over=S.phase==='over',boxes=R.BOXES.map(b=>{
+  const done=S.sheet[b.id],o=opts.get(b.id),worth=b.points?b.points+' points':'adds up the fish';
+  if(done)return row(b.name,done.ids.map(i=>FISH[fish[i].type].value).sort().join(' '),done.points);
+  if(!o)return row(b.name,b.hint,over?0:b.points?`<span style="opacity:.4">${b.points}</span>`:'');
+  return `<button class="b" data-b="${b.id}" aria-pressed="${box===b.id}"><span>${b.name}<small>${b.hint}</small></span><b>${o.net<0?'':'+'}${num(o.net)}</b></button>`});
+ const up=R.BOXES.filter(b=>b.upper).length;
+ $('sheet').innerHTML=`<div>${boxes.slice(0,up).join('')}${row('Bonus',t.bonus?'':`${t.upper} of ${R.BONUS.from} for ${R.BONUS.points}`,t.bonus)}</div><div>${boxes.slice(up).join('')}${S.rules.extra==='yes'?row('More Yahtzees',R.EXTRA+' each',t.extra):''}${row('Puffers',t.caught+' caught',num(t.puffers))}${row('<b>Total</b>','',`<span id="total">${num(t.total)}</span>`,'t')}</div>`;
+ $('pts').textContent=num(t.total)+(Math.abs(t.total)===1?' point':' points');
+}
 
 // ---- domino table
 const earned=g=>R.earned(g,S.rules); // the lines a placement gives
@@ -174,36 +198,41 @@ const where=m=>m[0]?'slice '+m.join(' or '):'any dot';
 const lines=a=>{const u=[...new Set(a.map(where))];return u.length>1?u.join(', and '):(a.length>2?'all':'both')+' to '+u[0]};
 const theirs=()=>S.phase==='cast'&&S.other!==null; // drawing lines for the other player's domino
 const laid=()=>{const t=S.table[S.other];return t.a+'-'+t.b};
-const ending=()=>+S.rules.goal&&R.score(S.path,fish,S.rules).groupings>=+S.rules.goal?`${S.rules.goal} groupings made`:S.stack.length||S.hand.some(Boolean)?'No domino fits':'All dominoes played';
+const ending=()=>R.BOXES.every(b=>S.sheet[b.id])?'Score sheet full':S.stack.length||S.hand.some(Boolean)?'No domino fits':'All dominoes played';
 function say(){
  const g=choice(),n=S.pending.length,go=$('go');let m='',b='';
  if(S.phase==='start')m='Tap a glowing dot to drop your bobber.';
- else if(S.phase==='cast')m=(theirs()?`The other player laid ${laid()}. `:'')+(n>1?`${n===2?'Two':n} lines: ${lines(S.pending)}.`:`Draw a line to ${where(S.pending[0])}.`);
+ else if(S.phase==='cast')m=(theirs()&&!R.canRemove(S)?`The other player laid ${laid()}. `:'')+(R.canRemove(S)?`${n>1?`${n===2?'Two':n} lines, ${lines(S.pending)}`:where(S.pending[0]).replace(/^./,c=>c.toUpperCase())}: draw there, or remove a dot.`:n>1?`${n===2?'Two':n} lines: ${lines(S.pending)}.`:`Draw a line to ${where(S.pending[0])}.`);
+ else if(S.phase==='score'){const d=R.BOXES.find(q=>q.id===box),j=box&&verdict();
+  if(!box)m='Pick a box to fill on the score sheet.';
+  else if(!j)m=`${d.name} needs ${d.hint}${sel.length>R.CATCH?`, up to ${R.CATCH} fish`:''}.`;
+  else{const bad=j.puffers.length;m=`${d.name}: ${j.points}${j.extra?` + ${j.extra} bonus`:''}${bad?`, ${num(j.cost)} for ${bad} puffer${bad>1?'s':''}`:''}. ${seen('pond')?'Tap fish to change.':'Change the fish on the pond.'}`;b=`Score ${num(j.net)}`}}
  else if(S.phase==='stuck'){m='Nothing in your hand fits.';b='Swap hand'}
  else if(S.phase==='over'){m=ending()+'.';b='Score details'}
  else if(pick===null){m=(S.other!==null&&S.rules.other==='quiet'?`The other player laid ${laid()}. `:'')+'Pick a domino from your hand.'}
  else if(!g)m='Tap a glowing space on the dock.';
  else{const p=earned(g);m=p.length?(p.length>1?`${p.length} lines: ${lines(p)}`:`Line to ${where(p[0])}`):'No line from blanks';b='Place'}
- if(!b&&!wide.matches&&need()!==view)b=need()==='pond'?'Go to pond':'Go to dominoes';
+ if(!b&&!seen(need()))b={pond:'Go to pond',table:'Go to dominoes',sheet:'Go to sheet'}[need()];
+ $('act').hidden=!R.canRemove(S);$('a-draw').setAttribute('aria-pressed',!removing);$('a-gone').setAttribute('aria-pressed',removing);
  $('msg').textContent=m;go.textContent=b;go.hidden=!b;$('turn').hidden=!(g&&spots.filter(p=>p.anchors.includes(cell)).length>1);
  $('undo').disabled=!past.length;
 }
-function draw(center){drawHand();say();drawTable(center);drawPond();save()}
+function draw(center){opts=S.phase==='score'?R.options(S,fish):new Map();drawHand();drawSheet();drawTally();say();drawTable(center);drawPond();save()}
 
 // ---- actions
-function step(f){past.push(JSON.stringify(S));f();pick=cell=aim=null;spots=[];turn=0;
+function step(f){past.push(JSON.stringify(S));f();pick=cell=aim=box=null;sel=[];removing=false;spots=[];turn=0;
  if(need()==='pond')show('pond');draw(true);
  if(need()!==view)hop=setTimeout(()=>show(need()),BACK);
  
  if(S.phase==='over')setTimeout(()=>{if(S.phase==='over'&&!document.querySelector('dialog[open]'))finish()},BACK)} // a moment to see the last line
-function begin(seed,rules){S=R.newGame(seed,rules);fish=R.makeFish(seed);past=[];pick=cell=aim=null;spots=[];show(need());draw(true)}
+function begin(seed,rules){S=R.newGame(seed,rules);fish=R.makeFish(seed);past=[];pick=cell=aim=box=null;sel=[];removing=false;spots=[];show(need());draw(true)}
 const fresh=()=>1+Math.floor(Math.random()*99999);
 const state=()=>({S,past:past.slice(-60)});
 function save(){try{localStorage.setItem(KEY,JSON.stringify(state()))}catch(e){}}
 function finish(){
- const v=R.score(S.path,fish,S.rules),n=(t,k)=>fish.filter(f=>f.type===t&&v.status[f.id]===k).length,best=Math.max(0,...v.faces.map(f=>f.score));
- $('why').textContent=ending();$('final').textContent=num(v.total)+' points';
- $('sum').innerHTML=`<table><tr><th>Fish</th><th>Cut</th><th>Caught</th><th>Scored</th><th>Points</th></tr>${FISH.map((f,t)=>`<tr><td>${icon(t)}${f.name}</td><td>${n(t,'cut')}</td><td>${v.counts[t]}</td><td>${v.scored[t]}</td><td>${num(v.points[t])}</td></tr>`).join('')}</table>You made ${v.groupings} grouping${v.groupings===1?'':'s'}, and the best scored ${num(best)}. This was pond ${S.seed}.`;
+ const t=R.totals(S,fish),line=(a,b)=>`<tr><td>${a}</td><td>${num(b)}</td></tr>`;
+ $('why').textContent=ending();$('final').textContent=num(t.total)+' points';
+ $('sum').innerHTML=`<table>${line('Ones to Sixes',t.upper)}${line(`Bonus for reaching ${R.BONUS.from}`,t.bonus)}${line('Lower boxes',t.lower)}${S.rules.extra==='yes'?line('More Yahtzees',t.extra):''}${line(`Puffers (${t.caught})`,t.puffers)}</table>You filled ${t.filled} of ${R.BOXES.length} boxes. This was pond ${S.seed}.`;
  $('end').showModal();
 }
 $('hand').onclick=e=>{const b=e.target.closest('[data-h]');if(!b||b.disabled)return;pick=pick===+b.dataset.h?null:+b.dataset.h;cell=null;turn=0;spots=pick===null?[]:R.placements(S.hand[pick],S.table,S.rules);draw(true)};
@@ -211,19 +240,26 @@ function tapTable(e){if(e.target.closest('[data-g]')){turn++;return redo()}const
 const redo=()=>{say();drawTable(false);drawPond()};
 $('table').onclick=tapTable;$('table').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tapTable(e);$('go').hidden||$('go').focus()}};
 $('turn').onclick=()=>{turn++;redo()};
-$('go').onclick=()=>{if(S.phase==='stuck')step(()=>R.swapHand(S));else if(S.phase==='over')finish();else{const g=choice();if(g){const i=pick;step(()=>R.placeTile(S,i,g))}else show(need())}};
-$('t-table').onclick=()=>show('table');$('t-pond').onclick=()=>show('pond');wide.onchange=()=>show(need());
-$('undo').onclick=()=>{if(past.length){S=JSON.parse(past.pop());pick=cell=aim=null;spots=[];turn=0;show(need());draw(true)}};
+$('go').onclick=()=>{if(S.phase==='stuck')step(()=>R.swapHand(S));else if(S.phase==='over')finish();else{const g=choice();if(g){const i=pick;step(()=>R.placeTile(S,i,g,fish))}else if(box&&verdict()){const k=box,ids=sel;step(()=>R.fillBox(S,k,ids,fish))}else show(need())}};
+const rescore=()=>{drawSheet();say();drawPond()};
+$('sheet').onclick=e=>{const b=e.target.closest('[data-b]');if(!b)return;box=b.dataset.b;sel=[...opts.get(box).ids];rescore();$('sheet').querySelector(`[data-b=${box}]`).focus()};
+$('a-draw').onclick=()=>{removing=false;say();drawPond()};$('a-gone').onclick=()=>{removing=true;say();drawPond()};
+const hit=i=>step(()=>removing?R.removeDot(S,i,fish):R.tapDot(S,i,fish));
+function tapFish(i){sel=sel.includes(i)?sel.filter(k=>k!==i):[...sel,i];rescore()}
+$('t-sheet').onclick=()=>show('sheet');$('t-table').onclick=()=>show('table');$('t-pond').onclick=()=>show('pond');wide.onchange=all3.onchange=()=>show(need());
+$('undo').onclick=()=>{if(past.length){S=JSON.parse(past.pop());pick=cell=aim=box=null;sel=[];removing=false;spots=[];turn=0;show(need());draw(true)}};
 const near=e=>{const svg=$('pond').firstElementChild,p=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());let b=null,m=70;for(const i of R.legalDots(S)){const d=Math.hypot(DOTS[i].x-p.x,DOTS[i].y-p.y);if(d<m){m=d;b=i}}return b};
 const pond=$('pond');let down=false;
 const aimAt=i=>{if(i!==aim){aim=i;drawPond()}};
 pond.onpointerdown=e=>{clearTimeout(hop);if(!casting()||e.button)return;down=true;pond.setPointerCapture(e.pointerId);aimAt(near(e))};
 pond.onpointermove=e=>{if(casting()&&(down||e.pointerType==='mouse'))aimAt(near(e))};
-pond.onpointerup=e=>{if(!down)return;down=false;const i=near(e);if(i===null)aimAt(null);else step(()=>R.tapDot(S,i,fish))};
+pond.onpointerup=e=>{if(!down)return;down=false;const i=near(e);if(i===null)aimAt(null);else hit(i)};
+// The nearest fish that can be crossed off, so small ones are easy to tap.
+pond.onclick=e=>{if(S.phase!=='score'||!box)return;const svg=pond.firstElementChild,p=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());let b=null,m=60;for(const g of pond.querySelectorAll('[data-f]')){const f=fish[g.dataset.f],d=Math.hypot(f.x-p.x,f.y-p.y);if(d<m){m=d;b=f.id}}if(b!==null)tapFish(b)};
 pond.onpointercancel=()=>{down=false;aimAt(null)};pond.onpointerleave=()=>{if(!down)aimAt(null)};
-pond.onkeydown=e=>{const d=e.target.closest('[data-d]');if(d&&(e.key==='Enter'||e.key===' ')){e.preventDefault();step(()=>R.tapDot(S,+d.dataset.d,fish))}};
-$('rules').onclick=()=>{for(const k of['blanks','goal','other','reach','fit','lines','cut','score','group','reuse'])$('r-'+k).value=S.rules[k];$('r-seed').value=S.seed;$('help').showModal()};
-$('r-go').onclick=()=>{const o={};for(const k of['blanks','goal','other','reach','fit','lines','cut','score','group','reuse'])o[k]=$('r-'+k).value;const n=parseInt($('r-seed').value,10);$('help').close();begin(n>0?n:fresh(),o)};
+pond.onkeydown=e=>{const d=e.target.closest('[data-d]');if(d&&(e.key==='Enter'||e.key===' ')){e.preventDefault();hit(+d.dataset.d)}const f=e.target.closest('[data-f]');if(f&&(e.key==='Enter'||e.key===' ')){e.preventDefault();tapFish(+f.dataset.f);pond.querySelector(`[data-f="${f.dataset.f}"]`)?.focus()}};
+$('rules').onclick=()=>{for(const k of KEYS)$('r-'+k).value=S.rules[k];$('r-seed').value=S.seed;$('help').showModal()};
+$('r-go').onclick=()=>{const o={};for(const k of KEYS)o[k]=$('r-'+k).value;const n=parseInt($('r-seed').value,10);$('help').close();begin(n>0?n:fresh(),o)};
 let sure=0;$('new').onclick=()=>{if(S.path.length>1&&S.phase!=='over'&&!sure){$('new').textContent='Sure?';sure=setTimeout(()=>{sure=0;$('new').textContent='New'},2500);return}clearTimeout(sure);sure=0;$('new').textContent='New';begin(fresh(),S.rules)};
 $('e-new').onclick=()=>{$('end').close();begin(fresh(),S.rules)};$('e-same').onclick=()=>{$('end').close();begin(S.seed,S.rules)};
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
