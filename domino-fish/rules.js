@@ -9,11 +9,10 @@
     lines: 'half',    // 'half' = one line per connected half (max 2) | 'edge' = one line per matching edge
     cut: 'lost',      // 'lost' = a line through a fish ruins it | 'count' = only the fish's centre matters
     reuse: 'yes',     // 'yes' = dots can be revisited | 'no' = each dot once, unless none are left in the slice
-    score: 'top',     // which fish score in a region (negative fish always do): 'top' = only the most common type, ties go to the more valuable | 'ties' = every type tied for most common | 'all' = every type (v1, v2)
-    other: 'yes',     // 'yes' = after your lines, another player lays a random domino from the stack and you draw the lines it earns too
-                      // 'quiet' = the same, but no lines for that domino (v5 to v5.2) | 'no' = you play alone (v1 to v4)
-    goal: '5',        // the game ends once this many groupings stand in the pond | '0' = play until the dominoes run out (v1 to v4)
-    group: 'flat'     // same-type fish in one region: 'flat' = value x count | 'half' = value x 1.5^(count-1), rounded | 'square' = value x count^2 | 'double' = value x 2^(count-1) (v2)
+    other: 'choice',  // after your lines, another player lays a random domino from the stack. For each line it earns:
+                      // 'choice' = you draw it, or remove a dot from that slice | 'yes' = you have to draw it (v5.3 to v7)
+                      // 'quiet' = nothing, the domino earns no lines (v5 to v5.2) | 'no' = you play alone (v1 to v4)
+    extra: 'yes'      // 'yes' = once the Yahtzee box is filled, every later box filled with five of a kind adds EXTRA points | 'no' = no such bonus
   };
   const HAND = 4;
   // school is about how many of a type lead a school together. 0 = never its own school, nor alone: it only joins others.
@@ -24,6 +23,8 @@
     { name: 'Perch', value: 2, count: 20, school: 6, len: 46, fat: 9 },
     { name: 'Trout', value: 3, count: 13, school: 5, len: 56, fat: 11 },
     { name: 'Koi', value: 4, count: 7, school: 3, len: 68, fat: 14 },
+    { name: 'Pike', value: 5, count: 6, school: 3, len: 76, fat: 12 },
+    { name: 'Salmon', value: 6, count: 5, school: 3, len: 82, fat: 15 },
     { name: 'Puffer', value: -2, count: 13, school: 0, len: 46, fat: 14 }   // costs points when caught
   ];
   const LONERS = .1, VISITORS = .2;
@@ -31,6 +32,27 @@
   const SPREAD = .7;
   // The gap fish in a school like to keep from each other, in board units. 5 is packed, 26 loses the schools.
   const ROOM = 14;
+  // The score sheet. A box takes up to CATCH fish, as Yahtzee takes five dice. Delete a line here to cull a box.
+  // need: 'value' = only fish worth `value` | 'same' = at least `n` of one kind | 'full' = 3 of one kind and 2 of another
+  //       'run' = exactly `n` values in a row, one fish each | 'any' = anything. points: fixed, or the sum of the fish if left out.
+  const CATCH = 5;
+  const BOXES = [
+    { id: 'ones', name: 'Ones', upper: true, need: 'value', value: 1, hint: 'minnows only' },
+    { id: 'twos', name: 'Twos', upper: true, need: 'value', value: 2, hint: 'perch only' },
+    { id: 'threes', name: 'Threes', upper: true, need: 'value', value: 3, hint: 'trout only' },
+    { id: 'fours', name: 'Fours', upper: true, need: 'value', value: 4, hint: 'koi only' },
+    { id: 'fives', name: 'Fives', upper: true, need: 'value', value: 5, hint: 'pike only' },
+    { id: 'sixes', name: 'Sixes', upper: true, need: 'value', value: 6, hint: 'salmon only' },
+    { id: 'three', name: '3 of a kind', need: 'same', n: 3, hint: 'at least 3 of one kind' },
+    { id: 'four', name: '4 of a kind', need: 'same', n: 4, hint: 'at least 4 of one kind' },
+    { id: 'full', name: 'Full house', need: 'full', points: 25, hint: '3 of one kind and 2 of another' },
+    { id: 'small', name: 'Small straight', need: 'run', n: 4, points: 30, hint: '4 values in a row, one fish each' },
+    { id: 'large', name: 'Large straight', need: 'run', n: 5, points: 40, hint: '5 values in a row, one fish each' },
+    { id: 'yahtzee', name: 'Yahtzee', need: 'same', n: 5, points: 50, hint: '5 of one kind' },
+    { id: 'chance', name: 'Chance', need: 'any', hint: 'any fish' }
+  ];
+  const BONUS = { from: 63, points: 35 };   // for the upper boxes together
+  const EXTRA = 100;                        // see rules.extra
   // An upright oval with twice the water of the 860 x 610 one in v1 to v3.1, with room for twice the fish.
   const POND = { w: 940, h: 1350, cx: 470, cy: 675, rx: 440, ry: 600 };
   // Rows of dots in a slice, the same in all six: [distance from centre, dots in the row]. 10 dots per slice, evenly spread.
@@ -174,19 +196,19 @@
     return out.sort((p, q) => q.matches.length - p.matches.length);
   }
 
-  // ---- Turn flow: start -> place -> cast (yours) -> cast (other player's) -> place ... -> over ------------------
+  // ---- Turn flow: start -> place -> cast (yours) -> cast (other player's) -> score -> place ... -> over ------------------
   function newGame(seed, rules) {
     rules = { ...DEFAULT_RULES, ...rules };
     const stack = [];
     for (let a = rules.blanks === 'removed' ? 1 : 0; a <= 6; a++) for (let b = a; b <= 6; b++) stack.push([a, b]);
     shuffle(stack, rng(seed));
     const [a, b] = stack.pop();
-    const s = { seed, rules, stack, hand: [], table: [{ a, b, x: 0, y: 0, dir: 0 }], path: [], pending: [], phase: 'start', swaps: 0, other: null };
+    const s = { seed, rules, stack, hand: [], table: [{ a, b, x: 0, y: 0, dir: 0 }], path: [], pending: [], phase: 'start', swaps: 0, other: null, gone: [], used: [], sheet: {}, extras: 0 };
     while (s.hand.length < HAND) s.hand.push(s.stack.pop());
     return s;
   }
   const canPlay = (s, tiles) => tiles.some(t => t && placements(t, s.table, s.rules).length);
-  // Dots that may be tapped now.
+  // Dots that may be tapped now, to draw to or to remove. s.gone holds the removed ones.
   function legalDots(s) {
     const cur = s.path[s.path.length - 1];
     let nums;
@@ -194,7 +216,7 @@
     else if (s.phase === 'cast') nums = s.pending.flat();
     else return [];
     const any = s.phase === 'start' ? nums.every(n => n === 0) || (nums.includes(0) && wild(s.rules)) : nums.includes(0);
-    let ds = DOTS.filter(d => d.id !== cur && (any || nums.includes(d.n)));
+    let ds = DOTS.filter(d => d.id !== cur && !s.gone.includes(d.id) && (any || nums.includes(d.n)));
     if (s.rules.reuse === 'no') {
       const fresh = ds.filter(d => !s.path.includes(d.id));
       // Keep a used-up slice playable so a turn can never lock up.
@@ -210,15 +232,24 @@
   function tapDot(s, id, fish) {
     if (!legalDots(s).includes(id)) return s;
     s.path.push(id);
-    if (s.phase === 'start') return endTurn(s);
-    // The last grouping ends the game at once, even with a line still to draw.
-    if (+s.rules.goal && score(s.path, fish, s.rules).groupings >= +s.rules.goal) { s.pending = []; s.phase = 'over'; return s; }
-    // Spend the line with the fewest choices. If either of two lines could have gone here, keep the choices of both.
+    return s.phase === 'start' ? endTurn(s) : spend(s, id, fish);
+  }
+  // Lines earned by the other player's domino can be used to remove a dot instead. Lines already drawn to that dot stay.
+  const canRemove = s => s.phase === 'cast' && s.other !== null && s.rules.other === 'choice';
+  function removeDot(s, id, fish) {
+    if (!canRemove(s) || !legalDots(s).includes(id)) return s;
+    s.gone.push(id);
+    return spend(s, id, fish);
+  }
+  // Spend the line with the fewest choices. If either of two lines could have gone here, keep the choices of both.
+  function spend(s, id, fish) {
     const size = m => m[0] === 0 ? 9 : m.length, hits = s.pending.filter(m => m[0] === 0 || m.includes(DOTS[id].n)).sort((a, b) => size(a) - size(b));
     if (s.pending.length === 2 && hits.length === 2) s.pending = [merge(s.pending.flat())];
     else s.pending.splice(s.pending.indexOf(hits[0]), 1);
-    return s.pending.length ? s : linesDone(s);
+    return linesDone(s, fish);
   }
+  // A line with no dot left to go to is skipped, so removing dots can never lock up the game.
+  const dropDeadLines = s => { s.pending = s.pending.filter(m => legalDots({ ...s, pending: [m] }).length); };
   // The other player lays the first domino in the stack that fits, in a random legal place. The lines it earns are yours to draw.
   // Seeded, so undoing and repeating a move gives the same reply. If nothing in the stack fits, the turn is skipped.
   function otherPlays(s) {
@@ -231,23 +262,27 @@
       s.stack.splice(i, 1);
       s.table.push({ a: p.a, b: p.b, x: p.x, y: p.y, dir: p.dir, other: true });
       s.other = s.table.length - 1;
-      if (s.rules.other === 'yes') s.pending = earned(p, s.rules);
+      if (s.rules.other !== 'quiet') s.pending = earned(p, s.rules);
       return;
     }
   }
-  // Your own lines come first, then the other player's domino and its lines, then the turn ends.
+  // Your own lines come first, then the other player's domino and its lines, then you fill a box if you can, then the turn ends.
   // s.other is null until that domino is down, so it also tells whose lines are being drawn.
-  function linesDone(s) {
-    if (s.other === null) otherPlays(s);
-    return s.pending.length ? s : endTurn(s);
+  function linesDone(s, fish) {
+    dropDeadLines(s);
+    if (!s.pending.length && s.other === null) { otherPlays(s); dropDeadLines(s); }
+    if (s.pending.length) return s;
+    if (!options(s, fish).size) return endTurn(s);
+    s.phase = 'score';
+    return s;
   }
-  function placeTile(s, slot, p) {
+  function placeTile(s, slot, p, fish) {
     s.table.push({ a: p.a, b: p.b, x: p.x, y: p.y, dir: p.dir });
     s.hand[slot] = null;
     s.pending = earned(p, s.rules);
     s.phase = 'cast';
     s.other = null;
-    return s.pending.length ? s : linesDone(s);
+    return linesDone(s, fish);
   }
   function swapHand(s) {
     s.swaps++;
@@ -257,7 +292,7 @@
     return endTurn(s);
   }
 
-  // ---- Regions and scoring --------------------------------------------------
+  // ---- Regions --------------------------------------------------
   // Split the drawn lines at every crossing and walk round each closed face.
   function regions(path) {
     const segs = [], have = new Set();
@@ -345,42 +380,98 @@
       (side(a, b, p) !== side(a, b, q) && side(p, q, a) !== side(p, q, b)) ||
       Math.min(pointSeg(p.x, p.y, a, b), pointSeg(q.x, q.y, a, b), pointSeg(a.x, a.y, p, q), pointSeg(b.x, b.y, p, q)) < k.fat);
   }
-  // What a group of `count` fish of one type is worth inside one region. Negative types grow the same way.
-  function groupScore(type, count, rules) {
-    if (!count) return 0;
-    const n = rules.group === 'double' ? 2 ** (count - 1) : rules.group === 'half' ? 1.5 ** (count - 1) : rules.group === 'square' ? count * count : count;
-    return Math.sign(FISH[type].value) * Math.round(Math.abs(FISH[type].value) * n);
-  }
-  // Which types score in a region holding these counts. Negative types always do and never count as the most common.
-  function scoringTypes(counts, rules) {
-    const types = FISH.map((f, t) => t).filter(t => counts[t]), good = types.filter(t => FISH[t].value > 0);
-    if (rules.score === 'all') return types;
-    const most = Math.max(...good.map(t => counts[t]));
-    let top = good.filter(t => counts[t] === most);
-    if (rules.score === 'top') top = top.sort((a, b) => FISH[b].value - FISH[a].value).slice(0, 1);
-    return types.filter(t => FISH[t].value < 0 || top.includes(t));
-  }
-  // counts[t] is every fish of a type caught, scored[t] those that score, points[t] what they are worth.
-  // groupings is how many closed regions hold at least one whole fish of any type.
-  // status: 'free', 'cut', 'scores', or 'outnumbered' (caught, but not its region's most common type).
-  function score(path, fish, rules) {
-    const { faces, segs } = regions(path);
-    const status = fish.map(() => 'free'), counts = FISH.map(() => 0), scored = FISH.map(() => 0), points = FISH.map(() => 0);
-    for (const f of faces) { f.counts = FISH.map(() => 0); f.fish = []; f.score = 0; }
+  // What the lines enclose. faces[i].fish is every whole fish in a region that is not crossed off yet.
+  // status: 'free', 'cut', 'caught' (enclosed, can be scored) or 'used' (crossed off).
+  function enclosed(path, fish, rules, used = []) {
+    const { faces, segs } = regions(path), status = fish.map(() => 'free');
+    for (const f of faces) { f.fish = []; f.spent = 0; }
     for (const f of fish) {
-      if (rules.cut === 'lost' && isCut(f, segs)) { status[f.id] = 'cut'; continue; }
+      const gone = used.includes(f.id);
+      if (gone) status[f.id] = 'used';
+      else if (rules.cut === 'lost' && isCut(f, segs)) { status[f.id] = 'cut'; continue; }
       const face = faces.find(r => inside(f.x, f.y, r.pts));
-      if (face) { face.fish.push(f); face.counts[f.type]++; counts[f.type]++; }
+      if (!face) continue;
+      if (gone) face.spent++; else { face.fish.push(f); status[f.id] = 'caught'; }
     }
-    let total = 0;
-    for (const f of faces) {
-      f.types = scoringTypes(f.counts, rules);
-      for (const q of f.fish) status[q.id] = f.types.includes(q.type) ? 'scores' : 'outnumbered';
-      for (const t of f.types) { const n = groupScore(t, f.counts[t], rules); f.score += n; scored[t] += f.counts[t]; points[t] += n; total += n; }
-    }
-    return { total, counts, scored, points, status, faces, groupings: faces.filter(f => f.fish.length).length };
+    return { faces, status };
   }
 
-  const api = { earned, DEFAULT_RULES, FISH, POND, DOTS, DIRS, wild, polar, sliceAngle, makeFish, halves, placements, newGame, legalDots, tapDot, placeTile, swapHand, groupScore, scoringTypes, score, regions, HAND };
+  // ---- The score sheet ------------------------------------------------------
+  const isPuffer = f => FISH[f.type].value < 0;
+  const sum = list => list.reduce((a, b) => a + b, 0);
+  // What a box gives for these fish values, or null if they don't fit it. Puffers are never part of the values.
+  function boxPoints(box, values) {
+    if (!values.length || values.length > CATCH) return null;
+    const tally = new Map();
+    for (const v of values) tally.set(v, (tally.get(v) || 0) + 1);
+    const counts = [...tally.values()].sort((a, b) => b - a), kinds = [...tally.keys()].sort((a, b) => a - b);
+    const ok = box.need === 'value' ? values.every(v => v === box.value)
+      : box.need === 'same' ? counts[0] >= box.n
+      : box.need === 'full' ? counts.join() === '3,2'
+      : box.need === 'run' ? values.length === box.n && kinds.length === box.n && kinds[box.n - 1] - kinds[0] === box.n - 1
+      : true;
+    return ok ? box.points || sum(values) : null;
+  }
+  // Scoring these fish (ids) in a box: every puffer in the regions they come from is crossed off with them, and costs its value.
+  // Returns null if it isn't allowed.
+  function judge(s, fish, box, ids, view = enclosed(s.path, fish, s.rules, s.used)) {
+    if (s.sheet[box.id] || new Set(ids).size !== ids.length || ids.some(i => view.status[i] !== 'caught' || isPuffer(fish[i]))) return null;
+    const values = ids.map(i => FISH[fish[i].type].value), points = boxPoints(box, values);
+    if (points === null) return null;
+    const puffers = view.faces.filter(f => f.fish.some(q => ids.includes(q.id))).flatMap(f => f.fish.filter(isPuffer));
+    const extra = s.rules.extra === 'yes' && s.sheet.yahtzee && values.length === 5 && values.every(v => v === values[0]) ? EXTRA : 0;
+    const cost = sum(puffers.map(f => FISH[f.type].value));
+    return { ids, points, extra, cost, puffers: puffers.map(f => f.id), net: points + extra + cost };
+  }
+  // The sets of values worth trying for a box, given how many of each value there are (have[v]).
+  function hauls(box, have) {
+    const vals = FISH.map(f => f.value).filter(v => v > 0), times = (v, n) => Array(n).fill(v), out = [];
+    // The most valuable fish left after taking n of value v.
+    const rest = (v, n, room) => vals.slice().sort((a, b) => b - a).flatMap(w => times(w, (have[w] || 0) - (w === v ? n : 0))).slice(0, room);
+    if (box.need === 'value') out.push(times(box.value, Math.min(CATCH, have[box.value] || 0)));
+    if (box.need === 'any') out.push(rest(0, 0, CATCH));
+    if (box.need === 'any' || box.need === 'same') for (const v of vals) for (const n of [box.n, CATCH]) if (n && have[v] >= n) out.push([...times(v, n), ...rest(v, n, CATCH - n)]);
+    if (box.need === 'full') for (const v of vals) for (const w of vals) if (v !== w && have[v] >= 3 && have[w] >= 2) out.push([...times(v, 3), ...times(w, 2)]);
+    if (box.need === 'run') for (const v of vals) { const run = Array.from({ length: box.n }, (_, i) => v + i); if (run.every(w => have[w])) out.push(run); }
+    return out;
+  }
+  // The best way to fill each open box now: a Map from box id to what judge() returns. Empty if there is nothing to score.
+  // Ties go to the cheaper fish, which leaves the valuable ones in the pond.
+  function options(s, fish) {
+    const view = enclosed(s.path, fish, s.rules, s.used), out = new Map();
+    const faces = view.faces.filter(f => f.fish.some(q => !isPuffer(q)));
+    const clean = faces.filter(f => !f.fish.some(isPuffer));
+    // Regions with puffers are only worth opening if they pay for it, so try every mix of them.
+    // Past 8 such regions, only the 8 with the most fish are mixed.
+    const risky = faces.filter(f => !clean.includes(f)).sort((a, b) => b.fish.length - a.fish.length).slice(0, 8);
+    const worth = ids => sum(ids.map(i => FISH[fish[i].type].value));
+    for (let mix = 0; mix < 1 << risky.length; mix++) {
+      const pool = [...clean, ...risky.filter((f, i) => mix >> i & 1)].flatMap(f => f.fish).filter(f => !isPuffer(f)), by = {}, have = {};
+      for (const f of pool) { const v = FISH[f.type].value; (by[v] = by[v] || []).push(f.id); have[v] = by[v].length; }
+      for (const box of BOXES) if (!s.sheet[box.id]) for (const values of hauls(box, have)) {
+        const at = {}, j = judge(s, fish, box, values.map(v => by[v][at[v] = (at[v] ?? -1) + 1]), view), best = out.get(box.id);
+        if (j && (!best || j.net > best.net || (j.net === best.net && worth(j.ids) < worth(best.ids)))) out.set(box.id, j);
+      }
+    }
+    return out;
+  }
+  function fillBox(s, id, ids, fish) {
+    const box = BOXES.find(b => b.id === id), j = s.phase === 'score' && box && judge(s, fish, box, ids);
+    if (!j) return s;
+    s.sheet[id] = { points: j.points, ids: j.ids };
+    s.used.push(...j.ids, ...j.puffers);
+    if (j.extra) s.extras++;
+    if (BOXES.every(b => s.sheet[b.id])) { s.phase = 'over'; return s; }
+    return endTurn(s);
+  }
+  // The sheet added up. Boxes still empty at the end count as 0.
+  function totals(s, fish) {
+    const add = part => sum(BOXES.filter(b => !!b.upper === part && s.sheet[b.id]).map(b => s.sheet[b.id].points));
+    const upper = add(true), lower = add(false), bonus = upper >= BONUS.from ? BONUS.points : 0, extra = s.extras * EXTRA;
+    const caught = s.used.filter(i => isPuffer(fish[i])), puffers = sum(caught.map(i => FISH[fish[i].type].value));
+    return { upper, lower, bonus, extra, puffers, caught: caught.length, filled: Object.keys(s.sheet).length, total: upper + lower + bonus + extra + puffers };
+  }
+
+  const api = { earned, DEFAULT_RULES, FISH, POND, DOTS, DIRS, wild, polar, sliceAngle, makeFish, halves, placements, newGame, legalDots, tapDot, canRemove, removeDot, placeTile, swapHand, regions, enclosed, CATCH, BOXES, BONUS, EXTRA, boxPoints, judge, options, fillBox, totals, isPuffer, HAND };
   if (typeof module !== 'undefined') module.exports = api; else root.Rules = api;
 })(this);

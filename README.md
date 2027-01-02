@@ -4,4 +4,4 @@ Playable game prototypes, served with GitHub Pages. Each folder is one game at i
 
 | Game | Version | Play |
 |---|---|---|
-| Domino Fishing | v7 | [Play](domino-fish/) |
+| Domino Fishing | v8 | [Play](domino-fish/) |
